@@ -14,6 +14,16 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -81,6 +91,7 @@ export default function Index({
     const [barcodeInput, setBarcodeInput] = useState('');
     const [createOpen, setCreateOpen] = useState(false);
     const [printOpen, setPrintOpen] = useState(false);
+    const [adjustConfirmOpen, setAdjustConfirmOpen] = useState(false);
     const [verifyItem, setVerifyItem] = useState<ReconciliationItem | null>(
         null,
     );
@@ -205,10 +216,6 @@ export default function Index({
 
     const handleExecuteAdjustment = () => {
         if (!session || !canAdjust) {
-            return;
-        }
-
-        if (!window.confirm(t('Terapkan hasil hitung ke stok gudang?'))) {
             return;
         }
 
@@ -565,11 +572,13 @@ export default function Index({
                                 </p>
                                 {session.status !== 'ADJUSTED' && (
                                     <Button
-                                        onClick={handleExecuteAdjustment}
+                                        onClick={() =>
+                                            setAdjustConfirmOpen(true)
+                                        }
                                         disabled={!canAdjust}
                                         className="bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500"
                                     >
-                                        <CheckCheck className="mr-1.5 h-4 w-4" />{' '}
+                                        <CheckCheck className="mr-1.5 h-4 w-4 bg-blue-600" />{' '}
                                         {t('Terapkan penyesuaian')}
                                     </Button>
                                 )}
@@ -777,6 +786,32 @@ export default function Index({
                     onClose={() => setPrintOpen(false)}
                 />
             )}
+            <AlertDialog
+                open={adjustConfirmOpen}
+                onOpenChange={setAdjustConfirmOpen}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {t('Terapkan hasil hitung ke stok gudang?')}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {t(
+                                'Stok gudang akan disesuaikan berdasarkan hasil hitung pada sesi ini.',
+                            )}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t('Kembali')}</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500"
+                            onClick={handleExecuteAdjustment}
+                        >
+                            {t('Terapkan penyesuaian')}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }
