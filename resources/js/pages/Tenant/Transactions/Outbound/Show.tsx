@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Head, router, usePage, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
@@ -15,6 +15,7 @@ import {
     Truck,
     Pencil,
     Printer,
+    XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +33,7 @@ import { CommitModal } from './components/CommitModal';
 import { HoldSessionModal } from './components/HoldSessionModal';
 import { PickingModal } from './components/PickingModal';
 import { SuratJalanPreviewModal } from './components/SuratJalanPreviewModal';
+import { CancelManifestModal } from '../components/CancelManifestModal';
 
 interface LocationOption {
     id: number;
@@ -77,6 +79,7 @@ export default function Show({
     const [selectedDrawerItem, setSelectedDrawerItem] = useState<OutboundItem | null>(null);
     const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
     const [isHoldModalOpen, setIsHoldModalOpen] = useState<boolean>(false);
+    const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false);
     const [isSuratJalanOpen, setIsSuratJalanOpen] = useState<boolean>(false);
 
     const currentPathSlug = typeof window !== 'undefined' ? window.location.pathname.split('/')[1] : '';
@@ -88,10 +91,14 @@ export default function Show({
         setItems(initialItems || []);
     }, [initialManifest, initialItems]);
 
+    const lastFlashRef = useRef<any>(null);
+
     useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
-        if (flash?.warning) toast.warning(flash.warning);
+        if (!flash || lastFlashRef.current === flash) return;
+        lastFlashRef.current = flash;
+        if (flash?.success) toast.success(flash.success, { id: `out-success-${Date.now()}` });
+        if (flash?.error) toast.error(flash.error, { id: `out-error-${Date.now()}` });
+        if (flash?.warning) toast.warning(flash.warning, { id: `out-warn-${Date.now()}` });
     }, [flash]);
 
     const currentStatus = manifest.status;
@@ -212,6 +219,20 @@ export default function Show({
         );
     }, [basePath, manifest.manifest_code]);
 
+    const handleCancelSession = useCallback(
+        (reason: string) => {
+            setIsCancelModalOpen(false);
+            router.post(
+                `${basePath}/cancel`,
+                { manifest_code: manifest.manifest_code, reason },
+                { preserveScroll: true },
+            );
+        },
+        [basePath, manifest.manifest_code],
+    );
+
+    const isCancelled = (manifest.status as string) === 'CANCELLED';
+
     return (
         <>
             <Head title={`Outbound ${manifest.manifest_code}`} />
@@ -233,16 +254,18 @@ export default function Show({
                                     </h1>
                                     <span
                                         className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
-                                            isHold
-                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
-                                                : isCompleted
-                                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
-                                                  : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
+                                            isCancelled
+                                                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
+                                                : isHold
+                                                  ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                                                  : isCompleted
+                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                                    : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
                                         }`}
                                     >
                                         <span
                                             className={`h-1.5 w-1.5 rounded-full ${
-                                                isHold ? 'bg-amber-500' : isCompleted ? 'bg-emerald-500' : 'bg-blue-500'
+                                                isCancelled ? 'bg-rose-500' : isHold ? 'bg-amber-500' : isCompleted ? 'bg-emerald-500' : 'bg-blue-500'
                                             }`}
                                         />
                                         {manifest.status}
@@ -255,7 +278,19 @@ export default function Show({
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {can('tenant.outbound.hold') && !isCompleted && !isCancelled && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setIsCancelModalOpen(true)}
+                                    className="h-8 gap-1.5 rounded-md border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40 px-3 text-xs font-medium"
+                                >
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    <span>{t('Batalkan')}</span>
+                                </Button>
+                            )}
+
                             {isCompleted && (
                                 <Button
                                     type="button"
@@ -268,7 +303,7 @@ export default function Show({
                                 </Button>
                             )}
 
-                            {isHold ? (
+                            {!isCancelled && isHold ? (
                                 <Button
                                     type="button"
                                     onClick={handleResumeSession}
@@ -279,7 +314,8 @@ export default function Show({
                                 </Button>
                             ) : (
                                 can('tenant.outbound.hold') &&
-                                !isCompleted && (
+                                !isCompleted &&
+                                !isCancelled && (
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -292,7 +328,7 @@ export default function Show({
                                 )
                             )}
 
-                            {can('tenant.outbound.commit') && !isCompleted && (
+                            {can('tenant.outbound.commit') && !isCompleted && !isCancelled && (
                                 <Button
                                     type="button"
                                     disabled={isHold}
@@ -514,6 +550,14 @@ export default function Show({
                 isOpen={isHoldModalOpen}
                 onClose={() => setIsHoldModalOpen(false)}
                 onConfirm={handleHoldSession}
+            />
+
+            <CancelManifestModal
+                isOpen={isCancelModalOpen}
+                onClose={() => setIsCancelModalOpen(false)}
+                onConfirm={handleCancelSession}
+                manifestCode={manifest.manifest_code}
+                typeLabel={t('Manifest Outbound')}
             />
 
             <SuratJalanPreviewModal

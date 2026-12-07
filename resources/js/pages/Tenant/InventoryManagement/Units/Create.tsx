@@ -24,16 +24,16 @@ export default function UnitCreate() {
 
     return (
         <>
-            <Head title={t("Create Unit")} />
+            <Head title={t("Create UoM")} />
 
             <div className="space-y-6 p-4 sm:p-6 font-sans">
                 {/* Header Card */}
                 <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-6 shadow-sm text-card-foreground">
                     <div>
                         <h2 className="text-xl font-bold tracking-tight">
-                            {t("Add New Measurement Unit")}</h2>
+                            {t("Add New UoM (Unit of Measure)")}</h2>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t("Define a new standard measurement unit for stock handling.")}</p>
+                            {t("Definisikan satuan ukur (UoM) standar baru untuk pengelolaan stok & kemasan.")}</p>
                     </div>
                     <Button asChild variant="outline" className="rounded-xl border-border">
                         <Link href={`/${tenantSlug}/inventory/units`}>
@@ -47,13 +47,13 @@ export default function UnitCreate() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label htmlFor="name" className="text-xs font-semibold">
-                                    {t("Unit Name")}{' '}<span className="text-red-500">{t("*")}</span>
+                                    {t("UoM Name")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
                                 <Input
                                     id="name"
                                     value={data.name}
                                     onChange={(e) => setData('name', e.target.value)}
-                                    placeholder={t("e.g. Kilogram, Piece")}
+                                    placeholder={t("e.g. Kilogram, Dus, Rim, Roll, Piece")}
                                     required
                                     className="h-10 text-xs border-border bg-background rounded-xl"
                                 />
@@ -64,13 +64,13 @@ export default function UnitCreate() {
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="symbol" className="text-xs font-semibold">
-                                    {t("Unit Symbol")}{' '}<span className="text-red-500">{t("*")}</span>
+                                    {t("UoM Symbol")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
                                 <Input
                                     id="symbol"
                                     value={data.symbol}
                                     onChange={(e) => setData('symbol', e.target.value)}
-                                    placeholder={t("e.g. kg, pcs")}
+                                    placeholder={t("e.g. Kg, Dus, Rim, Roll, Pcs")}
                                     required
                                     className="h-10 text-xs border-border bg-background rounded-xl"
                                 />
@@ -87,7 +87,7 @@ export default function UnitCreate() {
                                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-6 py-2.5 rounded-xl shadow-md shadow-blue-600/20 flex items-center gap-2"
                             >
                                 <Save className="h-4 w-4" />
-                                {processing ? t("Saving...") : t("Save Unit")}
+                                {processing ? t("Saving...") : t("Save UoM")}
                             </Button>
                             <Button asChild variant="ghost" className="rounded-xl text-xs">
                                 <Link href={`/${tenantSlug}/inventory/units`}>{t("Cancel")}</Link>
@@ -103,7 +103,7 @@ export default function UnitCreate() {
 UnitCreate.layout = {
     breadcrumbs: [
         { title: "Inventory Management", href: '#' },
-        { title: "Units", href: '#' },
-        { title: "Create Unit", href: '#' },
+        { title: "UoM (Units)", href: '#' },
+        { title: "Create UoM", href: '#' },
     ],
 };

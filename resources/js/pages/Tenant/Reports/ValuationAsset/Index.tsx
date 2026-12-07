@@ -45,7 +45,9 @@ interface ValuationAssetProps {
         total_asset_value: number;
         total_skus: number;
         total_quantity: number;
-        avg_unit_cost: number;
+        active_rack_count?: number;
+        avg_asset_per_sku?: number;
+        avg_unit_cost?: number;
     };
     warehouses: Warehouse[];
     categories: Category[];
@@ -91,13 +93,11 @@ export default function Index({ reports, summary, warehouses, categories, filter
 
     const formatRp = (val: number) => {
         if (!val || isNaN(val)) return 'Rp 0';
-        if (val >= 1_000_000_000) {
-            return `Rp ${(val / 1_000_000_000).toFixed(2)} M`;
-        }
-        if (val >= 1_000_000) {
-            return `Rp ${(val / 1_000_000).toFixed(2)} Jt`;
-        }
-        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            maximumFractionDigits: 0,
+        }).format(val);
     };
 
     const applyFilters = useCallback(
@@ -206,12 +206,17 @@ export default function Index({ reports, summary, warehouses, categories, filter
     const tableHeaders: Array<string | HeaderConfig> = [
         { label: "SKU CODE", sortField: 'sku_id' },
         { label: "PRODUCT NAME", sortField: 'product_name' },
-        'LOCATION',
+        'GUDANG & RAK / BATCH',
         'CATEGORY',
         { label: "QTY ON HAND", sortField: 'quantity' },
-        { label: "BASE COST / UNIT", sortField: 'base_cost' },
+        { label: "UNIT COST / UOM", sortField: 'base_cost' },
         { label: "TOTAL ASSET VALUE", sortField: 'total_value' },
     ];
+
+    const pageSubtotalValue = (reports.data || []).reduce(
+        (acc: number, item: any) => acc + Number(item.quantity || 0) * Number(item.sku?.base_cost || 0),
+        0,
+    );
 
     return (
         <>
@@ -248,13 +253,14 @@ export default function Index({ reports, summary, warehouses, categories, filter
                 {/* 4 Stat Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
                     <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
-                        <div>
-                            <p className="text-xs font-medium text-muted-foreground">{t("Total Asset Value")}</p>
-                            <h3 className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                        <div className="min-w-0">
+                            <p className="text-xs font-medium text-muted-foreground">{t("Total Nilai Aset Persediaan (DPP)")}</p>
+                            <h3 className="mt-1 font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400">
                                 {formatRp(summary.total_asset_value)}
                             </h3>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">{t("Posisi Neraca • Tanpa PPN")}</p>
                         </div>
-                        <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600 dark:bg-emerald-950/50">
+                        <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600 dark:bg-emerald-950/50 shrink-0">
                             <DollarSign size={22} />
                         </div>
                     </div>
@@ -265,6 +271,7 @@ export default function Index({ reports, summary, warehouses, categories, filter
                             <h3 className="mt-1 text-2xl font-bold text-foreground">
                                 {summary.total_skus.toLocaleString()}
                             </h3>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">{t("SKU Bernilai Aset (> 0)")}</p>
                         </div>
                         <div className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950/50">
                             <Boxes size={22} />
@@ -273,10 +280,13 @@ export default function Index({ reports, summary, warehouses, categories, filter
 
                     <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
                         <div>
-                            <p className="text-xs font-medium text-muted-foreground">{t("Total Units On Hand")}</p>
+                            <p className="text-xs font-medium text-muted-foreground">{t("Titik Rak Terisi")}</p>
                             <h3 className="mt-1 text-2xl font-bold text-foreground">
-                                {summary.total_quantity.toLocaleString()}
+                                {(summary.active_rack_count ?? 0).toLocaleString()}
                             </h3>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                {summary.total_quantity.toLocaleString()} {t("Total Qty Lintas UoM")}
+                            </p>
                         </div>
                         <div className="rounded-xl bg-purple-50 p-3 text-purple-600 dark:bg-purple-950/50">
                             <ShoppingCart size={22} />
@@ -284,13 +294,14 @@ export default function Index({ reports, summary, warehouses, categories, filter
                     </div>
 
                     <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
-                        <div>
-                            <p className="text-xs font-medium text-muted-foreground">{t("Average Unit Cost")}</p>
-                            <h3 className="mt-1 text-xl font-bold text-foreground">
-                                {formatRp(summary.avg_unit_cost)}
+                        <div className="min-w-0">
+                            <p className="text-xs font-medium text-muted-foreground">{t("Rata-Rata Aset per SKU")}</p>
+                            <h3 className="mt-1 font-mono text-lg font-bold text-foreground">
+                                {formatRp(summary.avg_asset_per_sku ?? 0)}
                             </h3>
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">{t("Metode: Moving Weighted Avg")}</p>
                         </div>
-                        <div className="rounded-xl bg-amber-50 p-3 text-amber-600 dark:bg-amber-950/50">
+                        <div className="rounded-xl bg-amber-50 p-3 text-amber-600 dark:bg-amber-950/50 shrink-0">
                             <Calculator size={22} />
                         </div>
                     </div>
@@ -365,24 +376,81 @@ export default function Index({ reports, summary, warehouses, categories, filter
                         const cost = Number(item.sku?.base_cost || 0);
                         const qty = Number(item.quantity || 0);
                         const totalValue = qty * cost;
+                        const sharePct =
+                            summary.total_asset_value > 0
+                                ? ((totalValue / summary.total_asset_value) * 100).toFixed(2)
+                                : '0.00';
+                        const uomSymbol = item.sku?.unit?.symbol || 'UoM';
+                        const packQty = Number(item.sku?.pack_qty || 1);
+                        const innerUnit = item.sku?.inner_unit;
 
                         return (
                             <>
-                                <TableCell className="font-mono text-xs font-semibold">{item.sku?.sku_code || '-'}</TableCell>
-                                <TableCell className="text-xs font-bold text-foreground">{item.sku?.product?.name || '-'}</TableCell>
-                                <TableCell className="text-xs text-muted-foreground">{item.location?.warehouse?.name || '-'}</TableCell>
-                                <TableCell className="text-xs text-muted-foreground">{item.sku?.product?.category?.name || '-'}</TableCell>
-                                <TableCell className="text-xs font-bold text-foreground">
-                                    {qty.toLocaleString()} <span className="font-normal text-muted-foreground">{item.sku?.unit?.symbol || ''}</span>
+                                <TableCell className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">
+                                    {item.sku?.sku_code || '-'}
                                 </TableCell>
-                                <TableCell className="font-mono text-xs text-muted-foreground">{formatRp(cost)}</TableCell>
-                                <TableCell className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                                    {formatRp(totalValue)}
+                                <TableCell className="text-xs font-bold text-foreground">
+                                    <div>{item.sku?.product?.name || '-'}</div>
+                                    {packQty > 1 && innerUnit && (
+                                        <div className="text-[10px] font-normal font-mono text-blue-600 dark:text-blue-400 mt-0.5">
+                                            1 {uomSymbol} = {packQty} {innerUnit.symbol}
+                                        </div>
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-xs">
+                                    <div className="font-medium text-foreground">
+                                        {item.location?.warehouse?.name || '-'}
+                                    </div>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+                                        <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-semibold text-foreground">
+                                            {item.location?.rack_code || '-'}
+                                        </span>
+                                        {item.batch_number && (
+                                            <span>Batch: {item.batch_number}</span>
+                                        )}
+                                    </div>
+                                </TableCell>
+                                <TableCell className="text-xs text-muted-foreground">
+                                    {item.sku?.product?.category?.name || '-'}
+                                </TableCell>
+                                <TableCell className="font-mono text-xs font-bold text-foreground">
+                                    {qty.toLocaleString()}{' '}
+                                    <span className="font-normal text-muted-foreground">{uomSymbol}</span>
+                                </TableCell>
+                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                    <div className="font-semibold text-foreground">
+                                        {formatRp(cost)}
+                                        <span className="text-[10px] font-normal text-muted-foreground"> / {uomSymbol}</span>
+                                    </div>
+                                    {packQty > 1 && innerUnit && cost > 0 && (
+                                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                                            ≈ {formatRp(cost / packQty)} / {innerUnit.symbol}
+                                        </div>
+                                    )}
+                                </TableCell>
+                                <TableCell className="font-mono text-xs">
+                                    <div className="font-bold text-emerald-600 dark:text-emerald-400">
+                                        {formatRp(totalValue)}
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                                        {sharePct}% {t("dari total aset")}
+                                    </div>
                                 </TableCell>
                             </>
                         );
                     }}
                 />
+
+                {/* Rekonsiliasi Grand Total Bar */}
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 px-5 py-3.5 font-mono text-xs">
+                    <div className="text-muted-foreground">
+                        {t("Subtotal Halaman Ini:")}{' '}
+                        <strong className="text-foreground">{formatRp(pageSubtotalValue)}</strong>
+                    </div>
+                    <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                        {t("GRAND TOTAL ASET PERSEDIAAN:")} {formatRp(summary.total_asset_value)}
+                    </div>
+                </div>
             </div>
         </>
     );

@@ -105,9 +105,7 @@ export default function Index({ roles, filters }: RolesProps) {
     };
 
     const processDelete = (id: number) => {
-        router.delete(`/roles/${id}`, {
-            onSuccess: () => toast.success('Role deleted successfully'),
-        });
+        router.delete(`/roles/${id}`);
     };
 
     const handleExportPdf = () => {

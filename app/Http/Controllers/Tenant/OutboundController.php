@@ -161,4 +161,20 @@ class OutboundController extends Controller
 
         return back()->with('success', __('Sesi outbound / picking berhasil dilanjutkan kembali.'));
     }
+
+    public function cancel(Request $request, string $tenant_slug): RedirectResponse
+    {
+        $request->validate([
+            'manifest_code' => 'required|string',
+            'reason'        => 'nullable|string|max:500',
+        ]);
+
+        $this->service->cancelOutboundSession(
+            $tenant_slug,
+            $request->input('manifest_code'),
+            $request->input('reason')
+        );
+
+        return back()->with('warning', __('Manifest outbound berhasil dibatalkan.'));
+    }
 }

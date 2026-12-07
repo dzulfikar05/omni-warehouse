@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { SearchableSelect } from '@/components/searchable-select';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from '@/components/ui/select';import { useTranslation } from '@/context/language-context';
+} from '@/components/ui/select';
+import { useTranslation } from '@/context/language-context';
 
 import { ArrowLeftCircleIcon, Save, RotateCcw } from 'lucide-react';
 
@@ -62,21 +64,18 @@ export default function LocationCreate({ warehouses = [] }: { warehouses: Wareho
                             <Label className="text-xs font-semibold">
                                 {t("Gudang Target")}{' '}<span className="text-red-500">{t("*")}</span>
                             </Label>
-                            <Select
+                            <SearchableSelect
+                                options={warehouses.map((wh) => ({
+                                    value: String(wh.id),
+                                    label: `${wh.code} - ${wh.name}`,
+                                    badge: wh.code,
+                                }))}
                                 value={data.warehouse_id}
-                                onValueChange={(val) => setData('warehouse_id', val)}
-                            >
-                                <SelectTrigger className="h-10 text-xs rounded-xl border-border bg-background">
-                                    <SelectValue placeholder={t("-- Pilih Gudang Target --")} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {warehouses.map((wh) => (
-                                        <SelectItem key={wh.id} value={String(wh.id)}>
-                                            {wh.code} {t("-")}{' '}{wh.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                onSelect={(val) => setData('warehouse_id', val)}
+                                placeholder={t("-- Pilih Gudang Target --")}
+                                searchPlaceholder={t("Cari nama atau kode gudang...")}
+                                className="h-10"
+                            />
                             {errors.warehouse_id && (
                                 <span className="text-xs text-destructive">{errors.warehouse_id}</span>
                             )}

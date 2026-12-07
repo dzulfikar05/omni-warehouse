@@ -118,7 +118,7 @@ export function AppSidebar() {
 
         if (can('tenant.units.view')) {
             inventoryChildren.push({
-                title: 'Units',
+                title: 'UoM (Units)',
                 href: activeTenantSlug
                     ? `/${activeTenantSlug}/inventory/units`
                     : '#',

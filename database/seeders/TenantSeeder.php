@@ -152,7 +152,7 @@ class TenantSeeder extends Seeder
         $units = [];
         foreach ($unitsData as $u) {
             $units[$u['symbol']] = Unit::firstOrCreate(
-                ['name' => $u['name'], 'symbol' => $u['symbol']],
+                ['tenant_id' => $tenant->id, 'name' => $u['name'], 'symbol' => $u['symbol']],
                 ['created_by' => $user->id]
             );
         }

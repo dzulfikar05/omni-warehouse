@@ -88,7 +88,14 @@ export default function SkuShow({ sku }: ShowProps) {
                             </div>
                             <div>
                                 <span className="text-muted-foreground block text-[11px]">{t("Satuan (Unit):")}</span>
-                                <strong className="text-foreground font-mono">{sku.unit?.name ?? sku.unit?.symbol ?? '-'}</strong>
+                                <strong className="text-foreground font-mono">
+                                    {sku.unit ? `${sku.unit.name} (${sku.unit.symbol})` : '-'}
+                                </strong>
+                                {sku.pack_qty && sku.pack_qty > 1 && sku.inner_unit && (
+                                    <span className="block text-[11px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">
+                                        1 {sku.unit?.symbol} = {sku.pack_qty} {sku.inner_unit.name} ({sku.inner_unit.symbol})
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -100,8 +107,16 @@ export default function SkuShow({ sku }: ShowProps) {
 
                         <div className="grid grid-cols-2 gap-4 font-mono">
                             <div>
-                                <span className="text-muted-foreground block text-[11px]">{t("Base Cost / HPP:")}</span>
-                                <strong className="text-foreground text-sm font-bold">{formatCurrency(sku.base_cost)}</strong>
+                                <span className="text-muted-foreground block text-[11px]">{t("Unit Cost / HPP:")}</span>
+                                <strong className="text-foreground text-sm font-bold">
+                                    {formatCurrency(sku.base_cost)}
+                                    {sku.unit?.symbol ? <span className="text-xs font-normal text-muted-foreground"> / {sku.unit.symbol}</span> : null}
+                                </strong>
+                                {sku.pack_qty && sku.pack_qty > 1 && sku.inner_unit && sku.base_cost > 0 && (
+                                    <span className="block text-[11px] text-muted-foreground mt-0.5">
+                                        ≈ {formatCurrency(sku.base_cost / sku.pack_qty)} / {sku.inner_unit.symbol}
+                                    </span>
+                                )}
                             </div>
                             <div>
                                 <span className="text-muted-foreground block text-[11px]">{t("Stok Aktual Saat Ini:")}</span>
@@ -110,7 +125,7 @@ export default function SkuShow({ sku }: ShowProps) {
                                         ? 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400'
                                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400'
                                 }`}>
-                                    {sku.current_stock} {sku.unit?.symbol ?? t("Unit")}
+                                    {sku.current_stock} {sku.unit?.symbol ?? t("UoM")}
                                 </span>
                             </div>
                         </div>

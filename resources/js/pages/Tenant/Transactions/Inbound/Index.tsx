@@ -52,6 +52,8 @@ interface MasterSkuOption {
     id: number;
     sku: string;
     product_name: string;
+    base_cost?: number;
+    unit_symbol?: string;
 }
 
 interface InboundIndexProps {

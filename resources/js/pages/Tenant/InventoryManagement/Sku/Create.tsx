@@ -3,13 +3,8 @@ import { Head, useForm, usePage, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';import { useTranslation } from '@/context/language-context';
+import { SearchableSelect } from '@/components/searchable-select';
+import { useTranslation } from '@/context/language-context';
 
 import { ArrowLeftCircleIcon, Save } from 'lucide-react';
 
@@ -38,12 +33,35 @@ export default function SkuCreate({ products, units }: CreateProps) {
     const { data, setData, post, processing, errors } = useForm({
         product_id: '',
         unit_id: '',
+        pack_qty: '1',
+        inner_unit_id: '',
         sku_code: '',
         barcode: '',
         base_cost: '',
         current_stock: '0',
         min_stock: '5',
     });
+
+    const productOptions = products.map((p) => ({
+        value: String(p.id),
+        label: p.name,
+    }));
+
+    const uomOptions = units.map((u) => ({
+        value: String(u.id),
+        label: `${u.name} (${u.symbol})`,
+        badge: u.symbol,
+    }));
+
+    const innerUomOptions = [
+        { value: '', label: t('Tanpa Rincian Isi (Satuan Tunggal)') },
+        ...uomOptions,
+    ];
+
+    const selectedMainUnit = units.find((u) => String(u.id) === data.unit_id);
+    const selectedInnerUnit = units.find((u) => String(u.id) === data.inner_unit_id);
+    const packQtyNum = Math.max(1, Number(data.pack_qty) || 1);
+    const baseCostNum = Math.max(0, Number(data.base_cost) || 0);
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
@@ -78,48 +96,75 @@ export default function SkuCreate({ products, units }: CreateProps) {
                                 <Label htmlFor="product_id" className="text-xs font-semibold">
                                     {t("Produk Induk")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
-                                <Select
+                                <SearchableSelect
+                                    options={productOptions}
                                     value={data.product_id}
-                                    onValueChange={(val) => setData('product_id', val)}
-                                >
-                                    <SelectTrigger className="h-10 text-xs border-border bg-background rounded-xl">
-                                        <SelectValue placeholder={t("Pilih Produk")} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {products.map((product) => (
-                                            <SelectItem key={product.id} value={String(product.id)}>
-                                                {product.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    onSelect={(val) => setData('product_id', val)}
+                                    placeholder={t("Pilih Produk")}
+                                    searchPlaceholder={t("Cari nama produk...")}
+                                    className="h-10"
+                                />
                                 {errors.product_id && (
                                     <span className="text-xs text-destructive">{errors.product_id}</span>
                                 )}
                             </div>
 
-                            {/* Unit Select */}
+                            {/* UoM Select */}
                             <div className="space-y-1.5">
                                 <Label htmlFor="unit_id" className="text-xs font-semibold">
-                                    {t("Satuan (Unit)")}{' '}<span className="text-red-500">{t("*")}</span>
+                                    {t("UoM Utama (Unit of Measure)")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
-                                <Select
+                                <SearchableSelect
+                                    options={uomOptions}
                                     value={data.unit_id}
-                                    onValueChange={(val) => setData('unit_id', val)}
-                                >
-                                    <SelectTrigger className="h-10 text-xs border-border bg-background rounded-xl">
-                                        <SelectValue placeholder={t("Pilih Satuan")} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {units.map((unit) => (
-                                            <SelectItem key={unit.id} value={String(unit.id)}>
-                                                {unit.name} {t("(")}{unit.symbol}{t(")")}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    onSelect={(val) => setData('unit_id', val)}
+                                    placeholder={t("Pilih UoM (misal: Dus, Kg, Pcs)")}
+                                    searchPlaceholder={t("Cari UoM / simbol...")}
+                                    className="h-10"
+                                />
                                 {errors.unit_id && (
                                     <span className="text-xs text-destructive">{errors.unit_id}</span>
                                 )}
+                            </div>
+                        </div>
+
+                        {/* Spesifikasi Isi Kemasan (Pack / Dus -> Rim / Roll / Pcs) */}
+                        <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+                            <div>
+                                <p className="text-xs font-semibold text-foreground">
+                                    {t("Rincian Isi Kemasan (Opsional)")}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground">
+                                    {t("Isi jika UoM utama berupa kemasan gabungan (contoh: 1 Dus Kertas berisi 5 Rim atau 1 Pack berisi 12 Roll).")}
+                                </p>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="pack_qty" className="text-xs font-semibold">
+                                        {t("Jumlah Isi per 1")} {selectedMainUnit?.symbol || t("UoM")}
+                                    </Label>
+                                    <Input
+                                        id="pack_qty"
+                                        type="number"
+                                        min="1"
+                                        value={data.pack_qty}
+                                        onChange={(e) => setData('pack_qty', e.target.value)}
+                                        className="h-10 text-xs border-border bg-background rounded-xl font-mono"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-semibold">
+                                        {t("UoM Satuan Isi (Inner UoM)")}
+                                    </Label>
+                                    <SearchableSelect
+                                        options={innerUomOptions}
+                                        value={data.inner_unit_id}
+                                        onSelect={(val) => setData('inner_unit_id', val)}
+                                        placeholder={t("Pilih UoM isi (misal: Rim, Roll, Pcs)")}
+                                        searchPlaceholder={t("Cari UoM isi...")}
+                                        className="h-10"
+                                    />
+                                </div>
                             </div>
                         </div>
 
@@ -162,7 +207,7 @@ export default function SkuCreate({ products, units }: CreateProps) {
                         {/* Base Cost */}
                         <div className="space-y-1.5">
                             <Label htmlFor="base_cost" className="text-xs font-semibold">
-                                {t("Harga Modal / Base Cost (Rp)")}{' '}<span className="text-red-500">{t("*")}</span>
+                                {t("Unit Cost / Harga Pokok per")} {selectedMainUnit?.symbol || t("UoM")} {t("(Rp, DPP Tanpa PPN)")}{' '}<span className="text-red-500">{t("*")}</span>
                             </Label>
                             <Input
                                 id="base_cost"
@@ -174,6 +219,12 @@ export default function SkuCreate({ products, units }: CreateProps) {
                                 required
                                 className="h-10 text-xs border-border bg-background rounded-xl font-mono"
                             />
+                            {packQtyNum > 1 && selectedInnerUnit && baseCostNum > 0 && (
+                                <p className="text-[11px] font-mono text-blue-600 dark:text-blue-400">
+                                    1 {selectedMainUnit?.symbol || 'UoM'} = {packQtyNum} {selectedInnerUnit.symbol} • {t("Estimasi Unit Cost isi:")}{' '}
+                                    Rp {new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(baseCostNum / packQtyNum)} / {selectedInnerUnit.symbol}
+                                </p>
+                            )}
                             {errors.base_cost && (
                                 <span className="text-xs text-destructive">{errors.base_cost}</span>
                             )}

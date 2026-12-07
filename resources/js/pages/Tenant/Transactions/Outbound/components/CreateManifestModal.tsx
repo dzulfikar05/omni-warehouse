@@ -3,7 +3,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { FileCheck2, Plus, Trash2, X } from 'lucide-react';
 import { useTranslation } from '@/context/language-context';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/searchable-select';
 
 interface MasterSku {
     id: number;
@@ -121,7 +121,6 @@ export const CreateManifestModal: React.FC<CreateManifestModalProps> = ({
 
         post(`/${tenantSlug}/transactions/outbound`, {
             onSuccess: () => {
-                toast.success(t('Manifest Outbound SO berhasil diinisiasi!'));
                 reset();
                 onClose();
             },
@@ -157,21 +156,17 @@ export const CreateManifestModal: React.FC<CreateManifestModalProps> = ({
                 <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4 text-xs overflow-y-auto">
                     <div className="flex flex-col gap-1.5">
                         <label className="font-semibold text-foreground">{t("Pilih Customer / Pelanggan")}</label>
-                        <Select
+                        <SearchableSelect
+                            options={customers.map((cust) => ({
+                                value: String(cust.id),
+                                label: cust.name,
+                            }))}
                             value={data.customer_id}
-                            onValueChange={(val) => setData('customer_id', val)}
-                        >
-                            <SelectTrigger className="h-9 w-full bg-background text-foreground font-medium">
-                                <SelectValue placeholder={t("Pilih Customer...")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {customers.map((cust) => (
-                                    <SelectItem key={cust.id} value={String(cust.id)}>
-                                        {cust.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            onSelect={(val) => setData('customer_id', val)}
+                            placeholder={t("Pilih Customer...")}
+                            searchPlaceholder={t("Cari nama pelanggan...")}
+                            className="h-9 rounded-lg"
+                        />
                         {errors.customer_id && <span className="text-red-500 text-[10px]">{errors.customer_id}</span>}
                     </div>
 
@@ -223,21 +218,19 @@ export const CreateManifestModal: React.FC<CreateManifestModalProps> = ({
                                 return (
                                     <div key={row.id} className="grid grid-cols-12 gap-2 items-center bg-card border border-border p-2 rounded-lg shadow-2xs">
                                         <div className="col-span-8">
-                                            <Select
+                                            <SearchableSelect
+                                                options={masterSkus.map((m) => ({
+                                                    value: String(m.id),
+                                                    label: `${m.sku} - ${m.product_name}`,
+                                                    sublabel: `Stok tersedia: ${m.current_stock ?? 0}`,
+                                                    badge: `Stok: ${m.current_stock ?? 0}`,
+                                                }))}
                                                 value={String(row.sku_id)}
-                                                onValueChange={(val) => handleSkuChange(row.id, val)}
-                                            >
-                                                <SelectTrigger className="h-8 w-full bg-background text-foreground font-medium text-[11px]">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {masterSkus.map((m) => (
-                                                        <SelectItem key={m.id} value={String(m.id)}>
-                                                            {m.sku} - {m.product_name} (Stok: {m.current_stock ?? 0})
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                                onSelect={(val) => handleSkuChange(row.id, val)}
+                                                placeholder={t("Pilih SKU...")}
+                                                searchPlaceholder={t("Cari kode SKU atau nama barang...")}
+                                                className="h-8 rounded-md text-[11px]"
+                                            />
                                             <div className="flex items-center gap-1.5 mt-1 px-1">
                                                 <span className={`text-[10px] font-medium ${availableStock > 0 ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}`}>
                                                     {t("Stok Gudang:")} <strong className="font-mono">{availableStock}</strong>

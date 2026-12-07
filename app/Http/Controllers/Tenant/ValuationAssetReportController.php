@@ -30,7 +30,8 @@ class ValuationAssetReportController extends Controller
             ->join('skus', 'inventory_stocks.sku_id', '=', 'skus.id')
             ->join('products', 'skus.product_id', '=', 'products.id')
             ->where('products.tenant_id', $tenant->id)
-            ->with(['sku.product.category', 'sku.unit', 'location.warehouse']);
+            ->where('inventory_stocks.quantity', '>', 0)
+            ->with(['sku.product.category', 'sku.unit', 'sku.innerUnit', 'location.warehouse']);
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -76,8 +77,9 @@ class ValuationAssetReportController extends Controller
         $perPage = (int) $request->input('per_page', 10);
         $reports = $query->paginate($perPage)->withQueryString();
 
-        // Hitung Kumpulan Statistik Riil Valuation Asset
-        $tenantStockQuery = InventoryStock::whereHas('sku.product', fn($q) => $q->where('tenant_id', $tenant->id));
+        // Hitung Kumpulan Statistik Riil Valuation Asset (hanya stok aktif > 0)
+        $tenantStockQuery = InventoryStock::where('inventory_stocks.quantity', '>', 0)
+            ->whereHas('sku.product', fn($q) => $q->where('tenant_id', $tenant->id));
 
         $totalAssetValue = (clone $tenantStockQuery)
             ->join('skus', 'inventory_stocks.sku_id', '=', 'skus.id')
@@ -85,14 +87,15 @@ class ValuationAssetReportController extends Controller
 
         $totalSKUs = (clone $tenantStockQuery)->distinct('sku_id')->count('sku_id');
         $totalQuantity = (float) (clone $tenantStockQuery)->sum('quantity');
-
-        $avgUnitCost = $totalQuantity > 0 ? ($totalAssetValue / $totalQuantity) : 0;
+        $activeRackCount = (clone $tenantStockQuery)->distinct('location_id')->count('location_id');
+        $avgAssetPerSku = $totalSKUs > 0 ? ($totalAssetValue / $totalSKUs) : 0;
 
         $summary = [
             'total_asset_value' => (float) $totalAssetValue,
             'total_skus'        => $totalSKUs,
             'total_quantity'    => $totalQuantity,
-            'avg_unit_cost'     => (float) $avgUnitCost,
+            'active_rack_count' => $activeRackCount,
+            'avg_asset_per_sku' => (float) $avgAssetPerSku,
         ];
 
         $warehouses = Warehouse::where('tenant_id', $tenant->id)->select('id', 'name')->get();

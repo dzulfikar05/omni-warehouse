@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Head, router, usePage, Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
@@ -17,6 +17,7 @@ import {
     SlidersHorizontal,
     Pencil,
     Warehouse,
+    XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +35,7 @@ import { BapPreviewModal } from './components/BapPreviewModal';
 import { CommitModal } from './components/CommitModal';
 import { HoldSessionModal } from './components/HoldSessionModal';
 import { PutawayModal } from './components/PutawayModal';
+import { CancelManifestModal } from '../components/CancelManifestModal';
 
 interface LocationOption {
     id: number;
@@ -69,6 +71,7 @@ export default function Show({
     const [isBapModalOpen, setIsBapModalOpen] = useState<boolean>(false);
     const [isCommitModalOpen, setIsCommitModalOpen] = useState<boolean>(false);
     const [isHoldModalOpen, setIsHoldModalOpen] = useState<boolean>(false);
+    const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false);
 
     const currentPathSlug =
         typeof window !== 'undefined'
@@ -82,10 +85,14 @@ export default function Show({
         setItems(initialItems || []);
     }, [initialManifest, initialItems]);
 
+    const lastFlashRef = useRef<any>(null);
+
     useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
-        if (flash?.warning) toast.warning(flash.warning);
+        if (!flash || lastFlashRef.current === flash) return;
+        lastFlashRef.current = flash;
+        if (flash?.success) toast.success(flash.success, { id: `inb-success-${Date.now()}` });
+        if (flash?.error) toast.error(flash.error, { id: `inb-error-${Date.now()}` });
+        if (flash?.warning) toast.warning(flash.warning, { id: `inb-warn-${Date.now()}` });
     }, [flash]);
 
     // Stat Agregasi
@@ -219,6 +226,28 @@ export default function Show({
         );
     };
 
+    const handleCancelSession = (reason: string) => {
+        setIsCancelModalOpen(false);
+        router.post(
+            `/${tenantSlug}/transactions/inbound/cancel`,
+            { manifest_code: manifest.manifest_code, reason },
+            { preserveScroll: true },
+        );
+    };
+
+    const formatRp = (val: number | undefined) =>
+        new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            maximumFractionDigits: 0,
+        }).format(val || 0);
+
+    const isCancelled = (manifest.status as string) === 'CANCELLED';
+    const isFinalized =
+        manifest.status === 'COMMITTED' ||
+        manifest.status === 'CLOSED' ||
+        isCancelled;
+
     return (
         <>
             <Head title={`Inbound ${manifest.manifest_code}`} />
@@ -241,22 +270,26 @@ export default function Show({
                                     </h1>
                                     <span
                                         className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
-                                            manifest.status === 'ON_HOLD' ||
-                                            manifest.status === 'HOLD'
-                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
-                                                : manifest.status ===
-                                                        'COMMITTED' ||
-                                                    manifest.status === 'CLOSED'
-                                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
-                                                  : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
+                                            isCancelled
+                                                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400'
+                                                : manifest.status === 'ON_HOLD' ||
+                                                    manifest.status === 'HOLD'
+                                                  ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                                                  : manifest.status ===
+                                                          'COMMITTED' ||
+                                                      manifest.status === 'CLOSED'
+                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                                    : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
                                         }`}
                                     >
                                         <span
                                             className={`h-1.5 w-1.5 rounded-full ${
-                                                manifest.status === 'ON_HOLD' ||
-                                                manifest.status === 'HOLD'
-                                                    ? 'bg-amber-500'
-                                                    : 'bg-emerald-500'
+                                                isCancelled
+                                                    ? 'bg-rose-500'
+                                                    : manifest.status === 'ON_HOLD' ||
+                                                        manifest.status === 'HOLD'
+                                                      ? 'bg-amber-500'
+                                                      : 'bg-emerald-500'
                                             }`}
                                         />
                                         {manifest.status}
@@ -278,9 +311,22 @@ export default function Show({
                         </div>
 
                         {/* ACTION BUTTONS TOP BAR */}
-                        <div className="flex items-center gap-2">
-                            {manifest.status === 'ON_HOLD' ||
-                            manifest.status === 'HOLD' ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {can('tenant.inbound.hold') && !isFinalized && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setIsCancelModalOpen(true)}
+                                    className="h-8 gap-1.5 rounded-md border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40 px-3 text-xs font-medium"
+                                >
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    <span>{t('Batalkan')}</span>
+                                </Button>
+                            )}
+
+                            {!isCancelled &&
+                            (manifest.status === 'ON_HOLD' ||
+                                manifest.status === 'HOLD') ? (
                                 <Button
                                     type="button"
                                     onClick={handleResumeSession}
@@ -291,8 +337,7 @@ export default function Show({
                                 </Button>
                             ) : (
                                 can('tenant.inbound.hold') &&
-                                manifest.status !== 'COMMITTED' &&
-                                manifest.status !== 'CLOSED' && (
+                                !isFinalized && (
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -305,9 +350,7 @@ export default function Show({
                                 )
                             )}
 
-                            {can('tenant.inbound.commit') &&
-                                manifest.status !== 'COMMITTED' &&
-                                manifest.status !== 'CLOSED' && (
+                            {can('tenant.inbound.commit') && !isFinalized && (
                                     <Button
                                         type="button"
                                         disabled={
@@ -428,6 +471,45 @@ export default function Show({
                     </div>
                 </div>
 
+                {/* RINGKASAN FINANSIAL & PAJAK (DPP PERSEDIAAN vs BIAYA PPN) */}
+                <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:grid-cols-3">
+                    <div className="space-y-0.5">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                            {t('Nilai Persediaan Masuk (DPP)')}
+                        </span>
+                        <div className="font-mono text-base font-bold text-foreground">
+                            {formatRp(manifest.subtotal_amount)}
+                        </div>
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                            {t('Masuk ke valuasi aset persediaan (Moving Avg)')}
+                        </span>
+                    </div>
+                    <div className="space-y-0.5 border-t border-border pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                            {t('Biaya Pajak PPN')} ({manifest.tax_rate ?? 0}%)
+                        </span>
+                        <div className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
+                            {formatRp(manifest.tax_amount)}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">
+                            {t('Dicatat sebagai Biaya Pajak terpisah (non-persediaan)')}
+                        </span>
+                    </div>
+                    <div className="space-y-0.5 border-t border-border pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                            {t('Total Tagihan Supplier (DPP + PPN)')}
+                        </span>
+                        <div className="font-mono text-base font-bold text-blue-600 dark:text-blue-400">
+                            {formatRp(manifest.grand_total)}
+                        </div>
+                        {(manifest.damaged_value ?? 0) > 0 && (
+                            <span className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                {t('Nilai Rusak/BAP:')} {formatRp(manifest.damaged_value)}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
                 {/* TABLE SECTION */}
                 <div className="rounded-lg bg-card text-card-foreground shadow-md border border-border overflow-hidden">
                     {/* Controls & Filter Tabs Bar */}
@@ -467,6 +549,7 @@ export default function Show({
                                     <th className="p-4 font-semibold">Nama Produk</th>
                                     <th className="p-4 font-semibold">Batch / Exp</th>
                                     <th className="p-4 font-semibold text-right">Target PO</th>
+                                    <th className="p-4 font-semibold text-right">Harga Beli (DPP)</th>
                                     <th className="p-4 font-semibold text-right">Fisik Diterima</th>
                                     <th className="p-4 font-semibold">Lokasi Rak</th>
                                     <th className="p-4 font-semibold text-center">Status</th>
@@ -504,6 +587,15 @@ export default function Show({
                                             </td>
                                             <td className="p-4 text-right font-mono text-xs">
                                                 {item.po_qty} {item.unit}
+                                            </td>
+                                            <td className="p-4 text-right font-mono text-xs">
+                                                <div className="font-semibold text-foreground">
+                                                    {formatRp(item.unit_price)}
+                                                    <span className="text-[10px] font-normal text-muted-foreground">/{item.unit}</span>
+                                                </div>
+                                                <div className="text-[10px] text-muted-foreground">
+                                                    Sub: {formatRp(item.line_total)}
+                                                </div>
                                             </td>
                                             <td className="p-4 text-right font-mono text-xs font-medium">
                                                 {item.good_qty} Baik{' '}
@@ -597,6 +689,16 @@ export default function Show({
                     isOpen={isHoldModalOpen}
                     onClose={() => setIsHoldModalOpen(false)}
                     onConfirm={handleHoldSession}
+                />
+            )}
+
+            {can('tenant.inbound.hold') && (
+                <CancelManifestModal
+                    isOpen={isCancelModalOpen}
+                    onClose={() => setIsCancelModalOpen(false)}
+                    onConfirm={handleCancelSession}
+                    manifestCode={manifest.manifest_code}
+                    typeLabel={t('Manifest Inbound')}
                 />
             )}
         </>

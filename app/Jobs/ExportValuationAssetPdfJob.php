@@ -38,9 +38,10 @@ class ExportValuationAssetPdfJob implements ShouldQueue
                 ->pluck('value', 'name')
                 ->toArray();
 
-            $query = InventoryStock::whereHas('sku.product', function ($q) use ($tenant) {
-                $q->where('tenant_id', $tenant->id);
-            })->with(['sku.product.category', 'sku.unit', 'location.warehouse']);
+            $query = InventoryStock::where('quantity', '>', 0)
+                ->whereHas('sku.product', function ($q) use ($tenant) {
+                    $q->where('tenant_id', $tenant->id);
+                })->with(['sku.product.category', 'sku.unit', 'sku.innerUnit', 'location.warehouse']);
 
             if (!empty($this->filters['search'])) {
                 $search = $this->filters['search'];

@@ -18,7 +18,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ArrowDownRight, ArrowUpRight, Clock, FileText, FileSpreadsheet, PackageCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Clock, FileText, FileSpreadsheet, PackageCheck, Landmark, Receipt, TrendingDown, AlertTriangle } from 'lucide-react';
 import { useTranslation } from '@/context/language-context';
 import { usePermission } from '@/utils/permission';
 
@@ -47,6 +47,10 @@ interface InboundOutboundProps {
         total_dispatch_units: number;
         open_inbound_pos: number;
         open_outbound_pos: number;
+        inbound_dpp_value: number;
+        inbound_tax_value: number;
+        outbound_hpp_value: number;
+        damaged_bap_value: number;
     };
     warehouses: Warehouse[];
     categories: Category[];
@@ -83,14 +87,20 @@ export default function Index({ reports, summary, warehouses, categories, filter
     const currentPathSlug = typeof window !== 'undefined' ? window.location.pathname.split('/')[1] : '';
     const tenantSlug = current_tenant?.slug || auth?.user?.tenant?.slug || currentPathSlug;
 
-    const lastShownFlash = useRef<string | null>(null);
+    const lastFlashRef = useRef<any>(null);
 
     useEffect(() => {
-        if (flash?.success && lastShownFlash.current !== flash.success) {
+        if (!flash || lastFlashRef.current === flash) return;
+        lastFlashRef.current = flash;
+        if (flash.success) {
             toast.success(flash.success);
-            lastShownFlash.current = flash.success;
         }
-    }, [flash?.success]);
+    }, [flash]);
+
+    const formatRp = (val: number) => {
+        const num = Number(val || 0);
+        return `Rp ${Math.round(num).toLocaleString('id-ID')}`;
+    };
 
     const applyFilters = useCallback(
         (
@@ -208,6 +218,8 @@ export default function Index({ reports, summary, warehouses, categories, filter
         { label: "SKU CODE", sortField: 'sku_id' },
         { label: "PRODUCT NAME", sortField: 'product_name' },
         { label: "QTY", sortField: 'quantity' },
+        'UNIT COST (DPP)',
+        'SUBTOTAL (RP)',
         { label: "STATUS", sortField: 'status' },
     ];
 
@@ -290,6 +302,91 @@ export default function Index({ reports, summary, warehouses, categories, filter
                         </div>
                         <div className="rounded-xl bg-blue-50 p-3 text-blue-600 dark:bg-blue-950/50">
                             <PackageCheck size={22} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* 4 Finance Journal Reference Cards (PSAK 14 & PPN Terpisah) */}
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Referensi Jurnal Persediaan &amp; Pajak (Finance)
+                        </p>
+                        <span className="text-[11px] text-muted-foreground">
+                            PPN dicatat terpisah sebagai Biaya Pajak, tidak masuk harga pokok persediaan
+                        </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+                        <div className="flex items-center justify-between rounded-2xl border border-emerald-200/70 bg-card p-4 shadow-sm dark:border-emerald-900/50">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-medium text-muted-foreground">Persediaan Masuk (DPP)</p>
+                                    <Badge variant="outline" className="h-4 border-emerald-300 px-1.5 text-[9px] text-emerald-700 dark:border-emerald-800 dark:text-emerald-400">
+                                        Neraca
+                                    </Badge>
+                                </div>
+                                <h3 className="mt-1 truncate text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                    {formatRp(summary.inbound_dpp_value)}
+                                </h3>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">Nilai barang masuk tanpa PPN</p>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-emerald-50 p-2.5 text-emerald-600 dark:bg-emerald-950/50">
+                                <Landmark size={18} />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-2xl border border-amber-200/70 bg-card p-4 shadow-sm dark:border-amber-900/50">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-medium text-muted-foreground">Biaya Pajak (PPN)</p>
+                                    <Badge variant="outline" className="h-4 border-amber-300 px-1.5 text-[9px] text-amber-700 dark:border-amber-800 dark:text-amber-400">
+                                        Terpisah
+                                    </Badge>
+                                </div>
+                                <h3 className="mt-1 truncate text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                                    {formatRp(summary.inbound_tax_value)}
+                                </h3>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">Pajak masukan, bukan nilai aset</p>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-amber-50 p-2.5 text-amber-600 dark:bg-amber-950/50">
+                                <Receipt size={18} />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-2xl border border-blue-200/70 bg-card p-4 shadow-sm dark:border-blue-900/50">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-medium text-muted-foreground">HPP Barang Keluar</p>
+                                    <Badge variant="outline" className="h-4 border-blue-300 px-1.5 text-[9px] text-blue-700 dark:border-blue-800 dark:text-blue-400">
+                                        Laba Rugi
+                                    </Badge>
+                                </div>
+                                <h3 className="mt-1 truncate text-lg font-bold tabular-nums text-blue-600 dark:text-blue-400">
+                                    {formatRp(summary.outbound_hpp_value)}
+                                </h3>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">Snapshot HPP saat commit keluar</p>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-blue-50 p-2.5 text-blue-600 dark:bg-blue-950/50">
+                                <TrendingDown size={18} />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between rounded-2xl border border-rose-200/70 bg-card p-4 shadow-sm dark:border-rose-900/50">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-medium text-muted-foreground">Nilai Rusak / BAP</p>
+                                    <Badge variant="outline" className="h-4 border-rose-300 px-1.5 text-[9px] text-rose-700 dark:border-rose-800 dark:text-rose-400">
+                                        Beban
+                                    </Badge>
+                                </div>
+                                <h3 className="mt-1 truncate text-lg font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                                    {formatRp(summary.damaged_bap_value)}
+                                </h3>
+                                <p className="mt-0.5 text-[11px] text-muted-foreground">Kerugian barang rusak inspeksi</p>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-rose-50 p-2.5 text-rose-600 dark:bg-rose-950/50">
+                                <AlertTriangle size={18} />
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -378,13 +475,24 @@ export default function Index({ reports, summary, warehouses, categories, filter
                         const contact = item.transaction?.supplier?.name || item.transaction?.customer?.name || '-';
 
                         const rawStatus = (item.transaction?.status || 'completed').toLowerCase();
+                        const isCancelled = rawStatus === 'canceled' || rawStatus === 'cancelled';
                         let statusBadge = <Badge className="bg-blue-600 text-white hover:bg-blue-700">{t("Completed")}</Badge>;
 
-                        if (rawStatus === 'pending') {
-                            statusBadge = <Badge className="bg-amber-500 text-white hover:bg-amber-600">{t("Pending")}</Badge>;
-                        } else if (rawStatus === 'canceled' || rawStatus === 'cancelled') {
+                        if (rawStatus === 'committed') {
+                            statusBadge = <Badge className="bg-emerald-600 text-white hover:bg-emerald-700">Committed</Badge>;
+                        } else if (['pending', 'draft', 'receiving', 'picking', 'on_hold', 'hold'].includes(rawStatus)) {
+                            statusBadge = <Badge className="bg-amber-500 text-white hover:bg-amber-600">{rawStatus.toUpperCase()}</Badge>;
+                        } else if (isCancelled) {
                             statusBadge = <Badge className="bg-rose-600 text-white hover:bg-rose-700">{t("Canceled")}</Badge>;
                         }
+
+                        const goodQty = Number(item.good_qty || 0);
+                        const damagedQty = Number(item.damaged_qty || 0);
+                        const effectiveQty = goodQty > 0 ? goodQty : Number(item.quantity || 0);
+                        const unitCost = Number(item.unit_price || 0) > 0
+                            ? Number(item.unit_price)
+                            : Number(item.sku?.base_cost || 0);
+                        const subtotal = isCancelled ? 0 : effectiveQty * unitCost;
 
                         return (
                             <>
@@ -402,7 +510,20 @@ export default function Index({ reports, summary, warehouses, categories, filter
                                 <TableCell className="font-mono text-xs font-semibold">{item.sku?.sku_code || '-'}</TableCell>
                                 <TableCell className="text-xs font-bold text-foreground">{item.sku?.product?.name || '-'}</TableCell>
                                 <TableCell className="text-xs font-bold text-foreground">
-                                    {Number(item.quantity || 0).toLocaleString()} <span className="font-normal text-muted-foreground">{item.sku?.unit?.symbol || ''}</span>
+                                    <div>
+                                        {effectiveQty.toLocaleString('id-ID')} <span className="font-normal text-muted-foreground">{item.sku?.unit?.symbol || ''}</span>
+                                    </div>
+                                    {damagedQty > 0 && (
+                                        <div className="text-[10px] font-normal text-rose-600 dark:text-rose-400">
+                                            + {damagedQty.toLocaleString('id-ID')} rusak
+                                        </div>
+                                    )}
+                                </TableCell>
+                                <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">
+                                    {formatRp(unitCost)}
+                                </TableCell>
+                                <TableCell className={`font-mono text-xs font-bold tabular-nums ${isCancelled ? 'text-muted-foreground line-through' : (isInbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue-600 dark:text-blue-400')}`}>
+                                    {formatRp(subtotal)}
                                 </TableCell>
                                 <TableCell>{statusBadge}</TableCell>
                             </>

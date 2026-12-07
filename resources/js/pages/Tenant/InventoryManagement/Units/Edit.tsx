@@ -29,17 +29,17 @@ export default function UnitEdit({ unit }: EditProps) {
 
     return (
         <>
-            <Head title={`Edit Unit - ${unit.name}`} />
+            <Head title={`Edit UoM - ${unit.name}`} />
 
             <div className="space-y-6 p-4 sm:p-6 font-sans">
                 {/* Header Card */}
                 <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-6 shadow-sm text-card-foreground">
                     <div>
                         <h2 className="text-xl font-bold tracking-tight">
-                            {t("Edit Unit:")}{' '}<span className="text-blue-600">{unit.name}</span>
+                            {t("Edit UoM:")}{' '}<span className="text-blue-600">{unit.name}</span>
                         </h2>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t("Update unit name or measurement symbol notation.")}</p>
+                            {t("Perbarui nama satuan ukur (UoM) atau simbol notasi kemasan.")}</p>
                     </div>
                     <Button asChild variant="outline" className="rounded-xl border-border">
                         <Link href={`/${tenantSlug}/inventory/units`}>
@@ -53,7 +53,7 @@ export default function UnitEdit({ unit }: EditProps) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label htmlFor="name" className="text-xs font-semibold">
-                                    {t("Unit Name")}{' '}<span className="text-red-500">{t("*")}</span>
+                                    {t("UoM Name")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
                                 <Input
                                     id="name"
@@ -69,7 +69,7 @@ export default function UnitEdit({ unit }: EditProps) {
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="symbol" className="text-xs font-semibold">
-                                    {t("Unit Symbol")}{' '}<span className="text-red-500">{t("*")}</span>
+                                    {t("UoM Symbol")}{' '}<span className="text-red-500">{t("*")}</span>
                                 </Label>
                                 <Input
                                     id="symbol"
@@ -107,7 +107,7 @@ export default function UnitEdit({ unit }: EditProps) {
 UnitEdit.layout = {
     breadcrumbs: [
         { title: "Inventory Management", href: '#' },
-        { title: "Units", href: '#' },
-        { title: "Edit Unit", href: '#' },
+        { title: "UoM (Units)", href: '#' },
+        { title: "Edit UoM", href: '#' },
     ],
 };

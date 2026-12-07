@@ -43,7 +43,7 @@ class SkusController extends Controller
             ->whereHas('product', function ($q) use ($tenant) {
                 $q->where('tenant_id', $tenant->id);
             })
-            ->with(['product.category', 'unit'])
+            ->with(['product.category', 'unit', 'innerUnit'])
             ->addSelect(['current_stock' => $stockSubquery]) // Menyisipkan kalkulasi stok aktual
             ->when($search, function ($q, $search) {
                 $q->where(function ($sub) use ($search) {
@@ -149,7 +149,7 @@ class SkusController extends Controller
             ->where('sku_id', $sku->id)
             ->sum('quantity');
 
-        $sku->load(['product.category', 'unit']);
+        $sku->load(['product.category', 'unit', 'innerUnit']);
 
         return Inertia::render('Tenant/InventoryManagement/Sku/Show', [
             'tenant_slug' => $tenant_slug,
@@ -203,7 +203,7 @@ class SkusController extends Controller
             ->selectRaw('COALESCE(SUM(quantity), 0)')
             ->whereColumn('sku_id', 'skus.id');
 
-        $skus = Sku::with(['product.category', 'unit'])
+        $skus = Sku::with(['product.category', 'unit', 'innerUnit'])
             ->addSelect(['current_stock' => $stockSubquery])
             ->get()
             ->toArray();
@@ -230,7 +230,7 @@ class SkusController extends Controller
             ->selectRaw('COALESCE(SUM(quantity), 0)')
             ->whereColumn('sku_id', 'skus.id');
 
-        $skus = Sku::with(['product.category', 'unit'])
+        $skus = Sku::with(['product.category', 'unit', 'innerUnit'])
             ->addSelect(['current_stock' => $stockSubquery])
             ->get()
             ->toArray();

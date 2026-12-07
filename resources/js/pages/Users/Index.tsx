@@ -106,9 +106,7 @@ export default function Index({ users, filters }: UsersProps) {
     };
 
     const processDelete = (id: number) => {
-        router.delete(`/users/${id}`, {
-            onSuccess: () => toast.success('User deleted successfully'),
-        });
+        router.delete(`/users/${id}`);
     };
 
     const handleExportPdf = () => {

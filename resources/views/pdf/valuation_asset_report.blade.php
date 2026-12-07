@@ -44,28 +44,36 @@
         <thead>
             <tr>
                 <th style="width: 3%;">#</th>
-                <th style="width: 12%;">SKU Code</th>
-                <th style="width: 22%;">Nama Produk</th>
-                <th style="width: 14%;">Gudang</th>
-                <th style="width: 13%;">Kategori</th>
-                <th style="width: 8%;" class="text-right">Qty</th>
-                <th style="width: 6%;">Satuan</th>
-                <th style="width: 11%;" class="text-right">Base Cost</th>
-                <th style="width: 11%;" class="text-right">Total Aset</th>
+                <th style="width: 11%;">SKU Code</th>
+                <th style="width: 21%;">Nama Produk</th>
+                <th style="width: 18%;">Gudang / Rak / Batch</th>
+                <th style="width: 11%;">Kategori</th>
+                <th style="width: 7%;" class="text-right">Qty</th>
+                <th style="width: 6%;">UoM</th>
+                <th style="width: 11%;" class="text-right">Unit Cost</th>
+                <th style="width: 12%;" class="text-right">Total Aset (DPP)</th>
             </tr>
         </thead>
         <tbody>
+            @php $grandTotalAsset = 0; @endphp
             @forelse($items as $index => $item)
                 @php
                     $cost = (float) ($item->sku?->base_cost ?? 0);
                     $qty = (float) ($item->quantity ?? 0);
                     $totalValue = $qty * $cost;
+                    $grandTotalAsset += $totalValue;
                 @endphp
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td style="font-family: monospace;">{{ $item->sku?->sku_code ?? '-' }}</td>
                     <td><strong>{{ $item->sku?->product?->name ?? '-' }}</strong></td>
-                    <td>{{ $item->location?->warehouse?->name ?? '-' }}</td>
+                    <td>
+                        {{ $item->location?->warehouse?->name ?? '-' }}<br>
+                        <span style="font-family: monospace; font-size: 8.5px; color: #555;">
+                            {{ $item->location?->rack_code ?? '-' }}
+                            @if(!empty($item->batch_number)) | {{ $item->batch_number }} @endif
+                        </span>
+                    </td>
                     <td>{{ $item->sku?->product?->category?->name ?? '-' }}</td>
                     <td class="text-right font-bold">{{ number_format($qty) }}</td>
                     <td>{{ $item->sku?->unit?->symbol ?? '-' }}</td>
@@ -77,6 +85,12 @@
                     <td colspan="9" class="text-center" style="color: #777;">Tidak ada data penilaian aset stok.</td>
                 </tr>
             @endforelse
+            @if(count($items) > 0)
+                <tr style="background-color: #eef6f0; font-weight: bold;">
+                    <td colspan="8" class="text-right">GRAND TOTAL NILAI ASET PERSEDIAAN (DPP TANPA PPN)</td>
+                    <td class="text-right">Rp {{ number_format($grandTotalAsset, 0, ',', '.') }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
 
