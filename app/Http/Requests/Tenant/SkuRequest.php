@@ -19,6 +19,8 @@ class SkuRequest extends FormRequest
         return [
             'product_id'    => ['required', 'integer', 'exists:products,id'],
             'unit_id'       => ['required', 'integer', 'exists:units,id'],
+            'pack_qty'      => ['nullable', 'integer', 'min:1'],
+            'inner_unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'sku_code'      => [
                 'required',
                 'string',

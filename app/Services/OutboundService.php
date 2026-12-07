@@ -169,8 +169,13 @@ class OutboundService implements OutboundContract
                 'notes'            => $data['notes'] ?? null,
             ]);
 
+            $subtotalAmount = 0;
+
             foreach ($data['items'] as $item) {
                 $requestedQty = (int) $item['so_qty'];
+                $skuModel = Sku::find($item['sku_id']);
+                $snapshotCost = (float) ($skuModel?->base_cost ?? 0);
+                $subtotalAmount += ($requestedQty * $snapshotCost);
 
                 // Auto-Suggest Source Rack: Cari rak aktif yang memiliki stok SKU ini
                 $suggestedStock = InventoryStock::where('sku_id', $item['sku_id'])
@@ -185,11 +190,15 @@ class OutboundService implements OutboundContract
                     'sku_id'           => $item['sku_id'],
                     'from_location_id' => $suggestedStock?->location_id,
                     'quantity'         => $requestedQty,
+                    'unit_price'       => $snapshotCost,
                     'good_qty'         => 0,
                     'damaged_qty'      => 0,
                     'created_by'       => $userId,
                 ]);
             }
+
+            $transaction->subtotal_amount = round($subtotalAmount, 2);
+            $transaction->save();
 
             return [
                 'manifest_code'  => $manifestCode,
@@ -430,8 +439,8 @@ class OutboundService implements OutboundContract
             abort(404, 'Item outbound tidak ditemukan pada tenant ini.');
         }
 
-        if (strtoupper($item->transaction->status) === 'COMMITTED') {
-            abort(422, 'Manifest sudah di-commit dan tidak dapat diubah.');
+        if (in_array(strtoupper($item->transaction->status), ['COMMITTED', 'CLOSED', 'DISPATCHED', 'CANCELLED'])) {
+            abort(422, 'Manifest sudah final/dibatalkan dan tidak dapat diubah.');
         }
 
         if (!empty($data['source_rack_id'])) {
@@ -488,6 +497,12 @@ class OutboundService implements OutboundContract
                 ];
             }
 
+            if (strtoupper($tx->status) === 'CANCELLED') {
+                abort(422, 'Manifest outbound telah dibatalkan dan tidak dapat di-commit.');
+            }
+
+            $committedHppTotal = 0;
+
             foreach ($tx->items as $item) {
                 if ($item->good_qty > 0) {
                     if (!$item->from_location_id) {
@@ -511,6 +526,12 @@ class OutboundService implements OutboundContract
                     $stock->decrement('quantity', $item->good_qty);
 
                     $sku = Sku::where('id', $item->sku_id)->lockForUpdate()->first();
+                    // Kunci snapshot HPP (Moving Weighted Average saat barang keluar) pada transaction_items
+                    $lockedUnitCost = (float) ($sku?->base_cost ?? $item->unit_price ?? 0);
+                    $item->unit_price = $lockedUnitCost;
+                    $item->save();
+                    $committedHppTotal += ($item->good_qty * $lockedUnitCost);
+
                     if ($sku && (float) $sku->current_stock >= (float) $item->good_qty) {
                         $sku->decrement('current_stock', $item->good_qty);
                     }
@@ -519,6 +540,7 @@ class OutboundService implements OutboundContract
 
             $tx->status = 'COMMITTED';
             $tx->sync_status = 'SYNCED';
+            $tx->subtotal_amount = round($committedHppTotal, 2);
             $tx->save();
 
             return ['success' => true, 'message' => 'Stok berhasil dipotong dari rak gudang dan transaksi di-commit.'];
@@ -556,6 +578,35 @@ class OutboundService implements OutboundContract
         $tx->save();
 
         return ['success' => true, 'message' => 'Sesi outbound dilanjutkan.'];
+    }
+
+    public function cancelOutboundSession(string $tenantSlug, string $manifestCode, ?string $reason = null): array
+    {
+        $tenant = Tenant::where('slug', $tenantSlug)->firstOrFail();
+
+        return DB::transaction(function () use ($tenant, $manifestCode, $reason) {
+            $tx = $this->findOutboundTransaction($tenant->id, $manifestCode, true);
+
+            if (!$tx) {
+                abort(404, "Manifest outbound '{$manifestCode}' tidak ditemukan.");
+            }
+
+            $status = strtoupper((string) $tx->status);
+            if (in_array($status, ['COMMITTED', 'CLOSED', 'DISPATCHED', 'COMPLETED'])) {
+                abort(422, 'Manifest yang sudah di-commit tidak dapat dibatalkan.');
+            }
+            if ($status === 'CANCELLED') {
+                return ['success' => true, 'message' => 'Manifest outbound sudah berstatus dibatalkan.'];
+            }
+
+            $existingNotes = trim((string) ($tx->notes ?? ''));
+            $cancelNote = 'Dibatalkan: ' . (trim((string) $reason) ?: 'Dibatalkan oleh admin');
+            $tx->status = 'CANCELLED';
+            $tx->notes = $existingNotes !== '' ? "{$existingNotes} | {$cancelNote}" : $cancelNote;
+            $tx->save();
+
+            return ['success' => true, 'message' => 'Manifest outbound berhasil dibatalkan.'];
+        });
     }
 
     public function syncOfflineManifest(string $tenantSlug, array $payload, int $userId): array

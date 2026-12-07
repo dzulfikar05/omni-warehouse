@@ -50,10 +50,13 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
 
         const labelText = String(opt.label ?? '').toLowerCase();
         const sublabelText = String(opt.sublabel ?? '').toLowerCase();
+        const badgeText = String(opt.badge ?? '').toLowerCase();
         const searchTerm = search.toLowerCase().trim();
 
         return (
-            labelText.includes(searchTerm) || sublabelText.includes(searchTerm)
+            labelText.includes(searchTerm) ||
+            sublabelText.includes(searchTerm) ||
+            badgeText.includes(searchTerm)
         );
     });
 
@@ -61,6 +64,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
                 <Button
+                    type="button"
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
@@ -80,7 +84,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                 </Button>
             </PopoverTrigger>
             <PopoverContent
-                className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[280px] rounded-xl border border-border bg-popover p-2 font-sans text-popover-foreground shadow-xl"
+                className="z-[70] w-[var(--radix-popover-trigger-width)] min-w-[280px] rounded-xl border border-border bg-popover p-2 font-sans text-popover-foreground shadow-xl"
                 align="start"
             >
                 <div className="mb-1.5 flex items-center border-b border-border px-2 pb-2">

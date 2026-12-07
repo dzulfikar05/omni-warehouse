@@ -208,6 +208,8 @@ class InboundService implements InboundContract
 
             $manifestCode = $incomingUuid ?? ('TX-INB-' . strtoupper(Str::random(8)));
 
+            $taxRate = isset($data['tax_rate']) ? (float) $data['tax_rate'] : 0.0;
+
             $transactionId = DB::table('transactions')->insertGetId([
                 'tenant_id'        => $tenant->id,
                 'user_id'          => $userId,
@@ -217,24 +219,37 @@ class InboundService implements InboundContract
                 'status'           => 'DRAFT',
                 'sync_status'      => 'SYNCED',
                 'transaction_type' => 'INBOUND',
+                'subtotal_amount'  => 0,
+                'tax_rate'         => $taxRate,
+                'tax_amount'       => 0,
                 'created_by'       => $userId,
                 'created_at'       => now(),
                 'updated_at'       => now(),
             ]);
 
+            $poSubtotal = 0;
+
             if (!empty($data['items']) && is_array($data['items'])) {
                 foreach ($data['items'] as $item) {
                     $skuId = $item['sku_id'] ?? $item['product_id'] ?? null;
-                    $quantity = $item['po_qty'] ?? $item['expected_qty'] ?? 1;
+                    $quantity = (int) ($item['po_qty'] ?? $item['expected_qty'] ?? 1);
 
                     if (!$skuId) {
                         continue;
                     }
 
+                    $skuModel = Sku::find($skuId);
+                    $unitPrice = (isset($item['unit_price']) && $item['unit_price'] !== '' && $item['unit_price'] !== null)
+                        ? (float) $item['unit_price']
+                        : (float) ($skuModel?->base_cost ?? 0);
+
+                    $poSubtotal += ($quantity * $unitPrice);
+
                     DB::table('transaction_items')->insert([
                         'transaction_id' => $transactionId,
                         'sku_id'         => $skuId,
                         'quantity'       => $quantity,
+                        'unit_price'     => round($unitPrice, 2),
                         'good_qty'       => 0,
                         'damaged_qty'    => 0,
                         'created_by'     => $userId,
@@ -243,6 +258,14 @@ class InboundService implements InboundContract
                     ]);
                 }
             }
+
+            $poTaxAmount = round($poSubtotal * ($taxRate / 100), 2);
+            DB::table('transactions')
+                ->where('id', $transactionId)
+                ->update([
+                    'subtotal_amount' => round($poSubtotal, 2),
+                    'tax_amount'      => $poTaxAmount,
+                ]);
 
             return [
                 'manifest_code'  => $manifestCode,
@@ -329,6 +352,9 @@ class InboundService implements InboundContract
                 $statusLabel = 'Proses Scan';
             }
 
+            $unitPrice = (float) ($item->unit_price ?? 0);
+            $effectiveQty = $goodQty > 0 ? $goodQty : $poQty;
+
             return [
                 'id' => (int) $item->id,
                 'sku_id' => (int) $item->sku_id,
@@ -340,6 +366,9 @@ class InboundService implements InboundContract
                 'expected_qty' => $poQty,
                 'good_qty' => $goodQty,
                 'damaged_qty' => $damagedQty,
+                'unit_price' => $unitPrice,
+                'line_total' => round($effectiveQty * $unitPrice, 2),
+                'damaged_value' => round($damagedQty * $unitPrice, 2),
                 'unit' => $item->unit ?? 'Pcs',
                 'target_rack' => $item->target_rack, // Biarkan null jika belum dialokasi agar Flutter tahu belum dipilih
                 'damage_note' => $item->damage_note ?? '',
@@ -351,6 +380,11 @@ class InboundService implements InboundContract
         $totalPo = array_sum(array_column($items, 'po_qty'));
         $totalGood = array_sum(array_column($items, 'good_qty'));
         $totalDamaged = array_sum(array_column($items, 'damaged_qty'));
+        $computedSubtotal = array_sum(array_column($items, 'line_total'));
+        $damagedValue = array_sum(array_column($items, 'damaged_value'));
+        $taxRate = (float) ($transaction->tax_rate ?? 0);
+        $subtotalAmount = (float) (($transaction->subtotal_amount ?? 0) > 0 ? $transaction->subtotal_amount : $computedSubtotal);
+        $taxAmount = (float) (($transaction->tax_amount ?? 0) > 0 ? $transaction->tax_amount : round($subtotalAmount * ($taxRate / 100), 2));
 
         // Sertakan daftar lokasi rak terfilter sesuai gudang tujuan agar Flutter/Web konsisten
         $locations = $this->getTenantLocations($tenant->id, $transaction->warehouse_id ?? null)->map(function ($loc) {
@@ -381,6 +415,11 @@ class InboundService implements InboundContract
                 'total_po_units' => $totalPo,
                 'good_units' => $totalGood,
                 'damaged_units' => $totalDamaged,
+                'subtotal_amount' => round($subtotalAmount, 2),
+                'tax_rate' => $taxRate,
+                'tax_amount' => round($taxAmount, 2),
+                'grand_total' => round($subtotalAmount + $taxAmount, 2),
+                'damaged_value' => round($damagedValue, 2),
                 'progress_percentage' => $totalPo > 0 ? round((($totalGood + $totalDamaged) / $totalPo) * 100, 1) : 0,
             ],
             'items' => $items,
@@ -474,8 +513,8 @@ class InboundService implements InboundContract
             abort(404, 'Item inbound tidak ditemukan pada tenant ini.');
         }
 
-        if (strtoupper($item->status) === 'COMMITTED') {
-            abort(422, 'Manifest sudah di-commit dan tidak dapat diubah.');
+        if (in_array(strtoupper($item->status), ['COMMITTED', 'CLOSED', 'CANCELLED'])) {
+            abort(422, 'Manifest sudah final/dibatalkan dan tidak dapat diubah.');
         }
 
         $location = DB::table('locations')
@@ -525,6 +564,9 @@ class InboundService implements InboundContract
             if (strtoupper($transaction->status) === 'COMMITTED') {
                 return true;
             }
+            if (strtoupper($transaction->status) === 'CANCELLED') {
+                abort(422, 'Manifest telah dibatalkan dan tidak dapat di-commit.');
+            }
 
             $items = DB::table('transaction_items')
                 ->where('transaction_id', $transaction->id)
@@ -539,9 +581,34 @@ class InboundService implements InboundContract
                 }
             }
 
+            $committedSubtotal = 0.0;
+
             foreach ($items as $item) {
                 $goodQty = (int) ($item->good_qty ?? 0);
                 if ($goodQty > 0 && $item->to_location_id) {
+                    $sku = Sku::where('id', $item->sku_id)->lockForUpdate()->first();
+                    $oldStock = (float) DB::table('inventory_stocks')
+                        ->where('sku_id', $item->sku_id)
+                        ->sum('quantity');
+                    $oldCost = (float) ($sku?->base_cost ?? 0);
+                    $incomingUnitCost = (float) (($item->unit_price ?? 0) > 0 ? $item->unit_price : $oldCost);
+
+                    // Moving Weighted Average Cost (PSAK 14): murni berdasarkan harga DPP (tanpa PPN)
+                    $newTotalQty = $oldStock + $goodQty;
+                    if ($sku && $newTotalQty > 0 && $incomingUnitCost > 0) {
+                        $newWeightedCost = (($oldStock * $oldCost) + ($goodQty * $incomingUnitCost)) / $newTotalQty;
+                        $sku->base_cost = round($newWeightedCost, 2);
+                    }
+
+                    // Simpan snapshot unit_price jika sebelumnya kosong (misal dari dokumen lama)
+                    if ((float) ($item->unit_price ?? 0) <= 0 && $incomingUnitCost > 0) {
+                        DB::table('transaction_items')
+                            ->where('id', $item->id)
+                            ->update(['unit_price' => round($incomingUnitCost, 2)]);
+                    }
+
+                    $committedSubtotal += ($goodQty * $incomingUnitCost);
+
                     $stock = InventoryStock::firstOrNew([
                         'sku_id'       => $item->sku_id,
                         'location_id'  => $item->to_location_id,
@@ -552,16 +619,24 @@ class InboundService implements InboundContract
                     $stock->created_by = $transaction->user_id;
                     $stock->save();
 
-                    Sku::where('id', $item->sku_id)->increment('current_stock', $goodQty);
+                    if ($sku) {
+                        $sku->current_stock = (float) ($sku->current_stock ?? 0) + $goodQty;
+                        $sku->save();
+                    }
                 }
             }
+
+            $taxRate = (float) ($transaction->tax_rate ?? 0);
+            $finalTaxAmount = round($committedSubtotal * ($taxRate / 100), 2);
 
             DB::table('transactions')
                 ->where('id', $transaction->id)
                 ->update([
-                    'status'      => 'COMMITTED',
-                    'sync_status' => 'SYNCED',
-                    'updated_at'  => now(),
+                    'status'          => 'COMMITTED',
+                    'sync_status'     => 'SYNCED',
+                    'subtotal_amount' => round($committedSubtotal, 2),
+                    'tax_amount'      => $finalTaxAmount,
+                    'updated_at'      => now(),
                 ]);
 
             return true;
@@ -610,6 +685,39 @@ class InboundService implements InboundContract
     public function resumeInboundSession(string $tenant_slug, string $manifest_code): bool
     {
         return $this->resumeInbound($tenant_slug, $manifest_code);
+    }
+
+    public function cancelInboundSession(string $tenant_slug, string $manifest_code, ?string $reason = null): bool
+    {
+        $tenant = Tenant::where('slug', $tenant_slug)->firstOrFail();
+
+        return DB::transaction(function () use ($tenant, $manifest_code, $reason) {
+            $transaction = $this->findManifestTransaction($tenant->id, $manifest_code, true);
+
+            if (!$transaction) {
+                abort(404, "Manifest inbound '{$manifest_code}' tidak ditemukan.");
+            }
+
+            $status = strtoupper((string) $transaction->status);
+            if (in_array($status, ['COMMITTED', 'CLOSED', 'COMPLETED'])) {
+                abort(422, 'Manifest yang sudah di-commit tidak dapat dibatalkan.');
+            }
+            if ($status === 'CANCELLED') {
+                return true;
+            }
+
+            $existingNotes = trim((string) ($transaction->notes ?? ''));
+            $cancelNote = 'Dibatalkan: ' . (trim((string) $reason) ?: 'Dibatalkan oleh admin');
+            $combinedNotes = $existingNotes !== '' ? "{$existingNotes} | {$cancelNote}" : $cancelNote;
+
+            return DB::table('transactions')
+                ->where('id', $transaction->id)
+                ->update([
+                    'status'     => 'CANCELLED',
+                    'notes'      => $combinedNotes,
+                    'updated_at' => now(),
+                ]) > 0;
+        });
     }
 
     public function syncOfflineManifest(string $tenant_slug, array $payload, int $userId): array

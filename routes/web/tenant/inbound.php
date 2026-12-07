@@ -35,4 +35,8 @@ Route::prefix('{tenant_slug}')->middleware(['identify_tenant', 'auth', 'verified
     Route::post('/transactions/inbound/resume', [InboundController::class, 'resume'])
         ->middleware('permission:tenant.inbound.resume')
         ->name('tenant.transactions.inbound.resume');
+
+    Route::post('/transactions/inbound/cancel', [InboundController::class, 'cancel'])
+        ->middleware('permission:tenant.inbound.hold')
+        ->name('tenant.transactions.inbound.cancel');
 });

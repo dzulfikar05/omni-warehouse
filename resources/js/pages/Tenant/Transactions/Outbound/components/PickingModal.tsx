@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AlertCircle, Save, X, PackageCheck, AlertTriangle, Layers } from 'lucide-react';
 import { useTranslation } from '@/context/language-context';
 import type { OutboundItem } from '@/types/outbound';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SearchableSelect } from '@/components/searchable-select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -175,24 +175,19 @@ export const PickingModal: React.FC<PickingModalProps> = ({
                         <label className="font-semibold text-foreground">
                             {t("Pilih Rak Asal Pencabutan Stok (Source Rack)")}
                         </label>
-                        <Select value={selectedRackId} onValueChange={setSelectedRackId}>
-                            <SelectTrigger className="h-8 w-full bg-background font-mono text-xs rounded-md">
-                                <SelectValue placeholder={t("Pilih rak asal...")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {locations.length > 0 ? (
-                                    locations.map((loc) => (
-                                        <SelectItem key={loc.id} value={String(loc.id)} className="font-mono text-xs">
-                                            {loc.rack_code} {loc.zone ? `(${loc.zone})` : ''}
-                                        </SelectItem>
-                                    ))
-                                ) : (
-                                    <SelectItem value="DEFAULT" disabled className="text-xs">
-                                        {t("Tidak ada rak tersedia")}
-                                    </SelectItem>
-                                )}
-                            </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                            options={locations.map((loc) => ({
+                                value: String(loc.id),
+                                label: loc.zone ? `${loc.rack_code} (${loc.zone})` : loc.rack_code,
+                                badge: loc.zone || undefined,
+                            }))}
+                            value={selectedRackId}
+                            onSelect={setSelectedRackId}
+                            placeholder={locations.length > 0 ? t("Pilih rak asal...") : t("Tidak ada rak tersedia")}
+                            searchPlaceholder={t("Cari kode rak atau zona...")}
+                            disabled={locations.length === 0}
+                            className="h-8 rounded-md font-mono"
+                        />
                     </div>
 
                     <div className="p-2.5 bg-amber-50/40 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-md space-y-1.5">

@@ -41,5 +41,9 @@ Route::prefix('{tenant_slug}')->middleware(['identify_tenant', 'auth', 'verified
         Route::post('/resume', [OutboundController::class, 'resume'])
             ->middleware('permission:tenant.outbound.hold')
             ->name('resume');
+
+        Route::post('/cancel', [OutboundController::class, 'cancel'])
+            ->middleware('permission:tenant.outbound.hold')
+            ->name('cancel');
     });
 });

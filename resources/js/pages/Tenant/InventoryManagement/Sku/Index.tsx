@@ -50,6 +50,8 @@ export interface SkuItem {
     id: number;
     product_id: number;
     unit_id: number;
+    pack_qty?: number | null;
+    inner_unit_id?: number | null;
     sku_code: string;
     barcode: string | null;
     base_cost: number;
@@ -58,6 +60,7 @@ export interface SkuItem {
     created_at: string;
     product?: Product;
     unit?: Unit;
+    inner_unit?: Unit | null;
 }
 
 interface SkuStats {
@@ -184,8 +187,8 @@ export default function SkuIndex({ skus, stats, categories, units, filters }: In
         { label: "KODE SKU / BARCODE", sortField: 'sku_code' },
         { label: "NAMA PRODUK", sortField: 'product_id' },
         'KATEGORI',
-        'SATUAN',
-        { label: "BASE COST (HPP)", sortField: 'base_cost' },
+        'UOM & KEMASAN',
+        { label: "UNIT COST (HPP)", sortField: 'base_cost' },
         { label: "STOK AKTUAL", sortField: 'current_stock' },
         { label: "TANGGAL DIBUAT", sortField: 'created_at' },
         'ACTIONS',
@@ -323,10 +326,10 @@ export default function SkuIndex({ skus, stats, categories, units, filters }: In
                                 <Label className="text-xs font-semibold">{t("Satuan (Unit)")}</Label>
                                 <Select value={unitId} onValueChange={setUnitId}>
                                     <SelectTrigger className="h-9 text-xs">
-                                        <SelectValue placeholder={t("Semua Unit")} />
+                                        <SelectValue placeholder={t("Semua UoM")} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="all">{t("Semua Satuan")}</SelectItem>
+                                        <SelectItem value="all">{t("Semua UoM")}</SelectItem>
                                         {units.map((u) => (
                                             <SelectItem key={u.id} value={String(u.id)}>
                                                 {u.name} {t("(")}{u.symbol}{t(")")}</SelectItem>
@@ -364,11 +367,26 @@ export default function SkuIndex({ skus, stats, categories, units, filters }: In
                             </TableCell>
 
                             <TableCell className="font-mono text-xs text-muted-foreground">
-                                {sku.unit?.name ?? sku.unit?.symbol ?? '-'}
+                                <div className="font-semibold text-foreground">
+                                    {sku.unit ? `${sku.unit.name} (${sku.unit.symbol})` : '-'}
+                                </div>
+                                {sku.pack_qty && sku.pack_qty > 1 && sku.inner_unit && (
+                                    <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5">
+                                        1 {sku.unit?.symbol} = {sku.pack_qty} {sku.inner_unit.symbol}
+                                    </div>
+                                )}
                             </TableCell>
 
                             <TableCell className="font-mono text-xs font-semibold text-foreground">
-                                {formatCurrency(sku.base_cost)}
+                                <div>
+                                    {formatCurrency(sku.base_cost)}
+                                    {sku.unit?.symbol ? <span className="text-[10px] font-normal text-muted-foreground"> / {sku.unit.symbol}</span> : null}
+                                </div>
+                                {sku.pack_qty && sku.pack_qty > 1 && sku.inner_unit && sku.base_cost > 0 && (
+                                    <div className="text-[10px] font-normal text-muted-foreground mt-0.5">
+                                        ≈ {formatCurrency(sku.base_cost / sku.pack_qty)} / {sku.inner_unit.symbol}
+                                    </div>
+                                )}
                             </TableCell>
 
                             <TableCell className="font-mono text-xs">

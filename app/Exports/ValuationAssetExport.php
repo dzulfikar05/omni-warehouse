@@ -33,10 +33,11 @@ class ValuationAssetExport implements FromQuery, WithHeadings, WithMapping, Shou
     public function query(): Builder
     {
         $query = InventoryStock::query()
+            ->where('quantity', '>', 0)
             ->whereHas('sku.product', function ($q) {
                 $q->where('tenant_id', $this->tenantId);
             })
-            ->with(['sku.product.category', 'sku.unit', 'location.warehouse']);
+            ->with(['sku.product.category', 'sku.unit', 'sku.innerUnit', 'location.warehouse']);
 
         if (!empty($this->filters['search'])) {
             $search = $this->filters['search'];
@@ -92,8 +93,8 @@ class ValuationAssetExport implements FromQuery, WithHeadings, WithMapping, Shou
             'Rack / Zone',
             'Batch Number',
             'Qty On Hand',
-            'Unit',
-            'Base Cost / Unit (Rp)',
+            'UoM',
+            'Unit Cost / UoM (Rp)',
             'Total Valuation Asset (Rp)',
             'Expiry Date',
         ];

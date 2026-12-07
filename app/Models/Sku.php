@@ -23,6 +23,11 @@ class Sku extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    public function innerUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'inner_unit_id');
+    }
+
     public function inventoryStocks(): HasMany
     {
         return $this->hasMany(InventoryStock::class);

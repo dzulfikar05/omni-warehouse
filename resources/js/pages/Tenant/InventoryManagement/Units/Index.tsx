@@ -138,8 +138,8 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
     const canCreate = can('tenant.units.create') || can('units.create');
 
     const tableHeaders: Array<string | HeaderConfig> = [
-        { label: "UNIT ID", sortField: 'id' },
-        { label: "UNIT NAME", sortField: 'name' },
+        { label: "UOM ID", sortField: 'id' },
+        { label: "UOM NAME", sortField: 'name' },
         { label: "SYMBOL", sortField: 'symbol' },
         { label: "DATE ADDED", sortField: 'created_at' },
         'ACTIONS',
@@ -147,12 +147,12 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
 
     return (
         <>
-            <Head title={t("Units of Measurement")} />
+            <Head title={t("UoM (Units of Measurement)")} />
 
             <div className="space-y-6 p-4 font-sans sm:p-6">
                 <PageHeader
-                    title={t("Measurement Units")}
-                    description={t("Manage standard inventory quantities and measurement notation.")}
+                    title={t("UoM (Unit of Measure)")}
+                    description={t("Kelola standar satuan ukur (UoM) inventaris dan notasi kemasan barang.")}
                     renderAction={
                         <div className="flex items-center gap-2">
                             {canExport && (
@@ -177,7 +177,7 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
                             {canCreate && (
                                 <Button asChild className="h-9 bg-blue-600 text-white shadow-md hover:bg-blue-700">
                                     <Link href={`/${tenantSlug}/inventory/units/create`}>
-                                        <Plus className="mr-1.5 h-4 w-4" /> {t("Add Unit")}</Link>
+                                        <Plus className="mr-1.5 h-4 w-4" /> {t("Add UoM")}</Link>
                                 </Button>
                             )}
                         </div>
@@ -188,7 +188,7 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-sm">
                         <div>
-                            <p className="text-xs font-medium text-muted-foreground">{t("Total Units")}</p>
+                            <p className="text-xs font-medium text-muted-foreground">{t("Total UoM")}</p>
                             <h3 className="mt-1 text-2xl font-bold text-foreground">{totalUnits}</h3>
                             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("Standard Definitions")}</p>
                         </div>
@@ -245,7 +245,7 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
                     renderRow={(unit: UnitItem) => (
                         <>
                             <TableCell className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400">
-                                {t("UNIT-00")}{unit.id}
+                                {t("UOM-00")}{unit.id}
                             </TableCell>
 
                             <TableCell className="text-xs font-bold text-foreground">
@@ -284,6 +284,6 @@ export default function UnitIndex({ units, stats, filters }: IndexProps) {
 UnitIndex.layout = {
     breadcrumbs: [
         { title: "Inventory Management", href: '#' },
-        { title: "Units", href: '#' },
+        { title: "UoM (Units)", href: '#' },
     ],
 };

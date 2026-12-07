@@ -31,12 +31,14 @@ class InboundController extends Controller
         $data = $this->service->getInboundManifestsList($tenant_slug, $filters);
 
         $masterSkus = Sku::whereHas('product', fn($q) => $q->where('tenant_id', $tenant->id))
-            ->with('product:id,name')
+            ->with(['product:id,name', 'unit:id,name,symbol'])
             ->get()
             ->map(fn($sku) => [
                 'id' => $sku->id,
                 'sku' => $sku->sku_code,
                 'product_name' => $sku->product->name ?? '-',
+                'base_cost' => (float) ($sku->base_cost ?? 0),
+                'unit_symbol' => $sku->unit->symbol ?? 'UoM',
             ]);
 
         $warehouses = Warehouse::where('tenant_id', $tenant->id)
@@ -62,9 +64,11 @@ class InboundController extends Controller
         $validated = $request->validate([
             'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->where('tenant_id', $tenant->id)],
             'warehouse_id' => ['required', 'integer', Rule::exists('warehouses', 'id')->where('tenant_id', $tenant->id)],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.sku_id' => ['required', 'integer', Rule::exists('skus', 'id')],
             'items.*.po_qty' => ['required', 'integer', 'min:1'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $res = $this->service->createManifest($tenant_slug, $validated, auth()->id());
@@ -164,5 +168,21 @@ class InboundController extends Controller
         );
 
         return back()->with('success', __('Sesi inbound berhasil dilanjutkan kembali.'));
+    }
+
+    public function cancel(Request $request, string $tenant_slug): RedirectResponse
+    {
+        $request->validate([
+            'manifest_code' => 'required|string',
+            'reason'        => 'nullable|string|max:500',
+        ]);
+
+        $this->service->cancelInboundSession(
+            $tenant_slug,
+            $request->input('manifest_code'),
+            $request->input('reason')
+        );
+
+        return back()->with('warning', __('Manifest inbound berhasil dibatalkan.'));
     }
 }

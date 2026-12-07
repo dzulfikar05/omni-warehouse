@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect } from 'react';
+import React, { FormEvent, useEffect, useRef } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -129,9 +129,12 @@ export default function GeneralSettings({ settings, tenant_profile }: SettingsPr
         doc_paper_size: settings?.doc_paper_size || 'A4',
     });
 
+    const lastShownFlash = useRef<string | null>(null);
+
     useEffect(() => {
-        if (flash?.success) {
-            toast.success(flash.success);
+        if (flash?.success && lastShownFlash.current !== flash.success) {
+            toast.success(flash.success, { id: `flash-success-${flash.success}` });
+            lastShownFlash.current = flash.success;
         }
     }, [flash?.success]);
 

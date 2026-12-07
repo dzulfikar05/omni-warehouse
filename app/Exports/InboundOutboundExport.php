@@ -110,8 +110,9 @@ class InboundOutboundExport implements FromQuery, WithHeadings, WithMapping, Sho
             'Product Name',
             'Category',
             'Quantity',
-            'Unit',
-            'Unit Price (Rp)',
+            'UoM',
+            'Unit Cost / DPP (Rp)',
+            'Subtotal (Rp)',
             'Status',
         ];
     }
@@ -121,6 +122,12 @@ class InboundOutboundExport implements FromQuery, WithHeadings, WithMapping, Sho
         $rawType = strtoupper($item->transaction?->transaction_type ?? 'IN');
         $flowType = (str_contains($rawType, 'IN')) ? 'INBOUND' : 'OUTBOUND';
         $contact = $item->transaction?->supplier?->name ?? $item->transaction?->customer?->name ?? '-';
+        $status = strtoupper($item->transaction?->status ?? 'COMPLETED');
+        $isCancelled = in_array($status, ['CANCELLED', 'CANCELED'], true);
+
+        $effectiveQty = (float) (($item->good_qty ?? 0) > 0 ? $item->good_qty : ($item->quantity ?? 0));
+        $unitCost = (float) (($item->unit_price ?? 0) > 0 ? $item->unit_price : ($item->sku?->base_cost ?? 0));
+        $subtotal = $isCancelled ? 0 : ($effectiveQty * $unitCost);
 
         return [
             $item->created_at?->format('Y-m-d H:i:s') ?? '-',
@@ -130,10 +137,11 @@ class InboundOutboundExport implements FromQuery, WithHeadings, WithMapping, Sho
             $item->sku?->sku_code ?? '-',
             $item->sku?->product?->name ?? '-',
             $item->sku?->product?->category?->name ?? '-',
-            $item->quantity ?? 0,
+            $effectiveQty,
             $item->sku?->unit?->symbol ?? '-',
-            $item->unit_price ?? 0,
-            strtoupper($item->transaction?->status ?? 'COMPLETED'),
+            $unitCost,
+            $subtotal,
+            $status,
         ];
     }
 
@@ -148,26 +156,26 @@ class InboundOutboundExport implements FromQuery, WithHeadings, WithMapping, Sho
                     : ($this->tenant?->name ?? 'INBOUND / OUTBOUND SUMMARY REPORT');
 
                 $sheet->setCellValue('A1', $headerText);
-                $sheet->mergeCells('A1:K1');
+                $sheet->mergeCells('A1:L1');
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
 
                 if (!empty($this->settings['doc_show_npwp']) && $this->settings['doc_show_npwp'] == '1' && $this->tenant?->tax_number) {
                     $sheet->setCellValue('A2', 'NPWP / TAX ID: ' . $this->tenant->tax_number);
-                    $sheet->mergeCells('A2:K2');
+                    $sheet->mergeCells('A2:L2');
                     $sheet->getStyle('A2')->getFont()->setSize(9)->setItalic(true);
                 }
 
-                $sheet->setCellValue('A4', 'LAPORAN RINGKASAN BARANG MASUK & KELUAR (INBOUND / OUTBOUND)');
-                $sheet->mergeCells('A4:K4');
+                $sheet->setCellValue('A4', 'LAPORAN RINGKASAN BARANG MASUK & KELUAR (INBOUND / OUTBOUND — DPP & HPP)');
+                $sheet->mergeCells('A4:L4');
                 $sheet->getStyle('A4')->getFont()->setBold(true)->setSize(11);
 
-                $sheet->getStyle('A6:K6')->getFont()->setBold(true);
+                $sheet->getStyle('A6:L6')->getFont()->setBold(true);
 
                 if (!empty($this->settings['doc_footer_html'])) {
                     $highestRow = $sheet->getHighestRow() + 2;
                     $footerText = trim(strip_tags($this->settings['doc_footer_html']));
                     $sheet->setCellValue('A' . $highestRow, $footerText);
-                    $sheet->mergeCells('A' . $highestRow . ':K' . $highestRow);
+                    $sheet->mergeCells('A' . $highestRow . ':L' . $highestRow);
                     $sheet->getStyle('A' . $highestRow)->getFont()->setSize(9)->setItalic(true);
                 }
             },
